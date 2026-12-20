@@ -45,6 +45,16 @@
       font-size: 1.35rem;
     }
 
+    h2 {
+      margin: 1.25rem 0 0.5rem;
+      font-size: 1.1rem;
+    }
+
+    h3 {
+      margin: 1.15rem 0 0.45rem;
+      font-size: 1rem;
+    }
+
     p.sub {
       margin: 0 0 1.25rem;
       color: var(--muted);
@@ -58,17 +68,24 @@
       margin-bottom: 0.35rem;
     }
 
-    input {
+    input,
+    textarea {
       width: 100%;
       padding: 0.65rem 0.75rem;
       margin-bottom: 1rem;
       border: 1px solid var(--border);
       border-radius: 8px;
       font-size: 1rem;
+      font-family: inherit;
       color: var(--ink);
     }
 
-    input:focus {
+    textarea {
+      resize: vertical;
+    }
+
+    input:focus,
+    textarea:focus {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
@@ -89,6 +106,17 @@
       background: #eef2f0;
       color: var(--ink);
       margin-top: 0.75rem;
+    }
+
+    ul {
+      padding-left: 1.2rem;
+      margin: 0.5rem 0 0;
+    }
+
+    li {
+      margin-bottom: 0.5rem;
+      line-height: 1.45;
+      font-size: 0.92rem;
     }
 
     .status-box {
@@ -129,41 +157,38 @@
       <button type="submit">Inloggen</button>
     </form>
 
-
     <!-- Ingelogde weergave -->
     <section id="session-view" class="hidden">
       <div class="status-box" id="profile-info"></div>
       <button type="button" id="logout-btn" class="secondary">Uitloggen</button>
+
+      <div id="clientView" hidden>
+        <h2>Cliëntweergave — Nieuwe reflectie</h2>
+        <form id="reflectionForm">
+          <label for="reflectionTitle">Titel</label>
+          <input type="text" id="reflectionTitle" required placeholder="Bijv. Na het gesprek van vandaag" />
+
+          <label for="reflectionBody">Reflectie</label>
+          <textarea id="reflectionBody" rows="4" required placeholder="Wat viel je op of bleef hangen?"></textarea>
+
+          <button type="submit">Reflectie opslaan</button>
+        </form>
+        <p id="reflectionStatus"></p>
+
+        <h3>Mijn reflecties</h3>
+        <ul id="clientReflectionsList"></ul>
+      </div>
+
+      <div id="therapistView" hidden>
+        <h2>Therapeutweergave — Ingekomen reflecties</h2>
+        <button type="button" id="refreshReflectionsBtn" class="secondary">Vernieuwen</button>
+        <ul id="therapistReflectionsList"></ul>
+      </div>
     </section>
 
     <div id="error-msg" class="error" role="alert"></div>
-
-    
   </main>
-<div id="clientView" hidden>
-  <h2>Cliëntweergave — Nieuwe reflectie</h2>
-  <form id="reflectionForm">
-    <label>
-      Titel
-      <input type="text" id="reflectionTitle" required placeholder="Bijv. Na het gesprek van vandaag" />
-    </label>
-    <label>
-      Reflectie
-      <textarea id="reflectionBody" rows="4" required placeholder="Wat viel je op of bleef hangen?"></textarea>
-    </label>
-    <button type="submit">Reflectie opslaan</button>
-  </form>
-  <p id="reflectionStatus"></p>
 
-  <h3>Mijn reflecties</h3>
-  <ul id="clientReflectionsList"></ul>
-</div>
-
-<div id="therapistView" hidden>
-  <h2>Therapeutweergave — Ingekomen reflecties</h2>
-  <button type="button" id="refreshReflectionsBtn">Vernieuwen</button>
-  <ul id="therapistReflectionsList"></ul>
-</div>
   <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -179,8 +204,70 @@
     const logoutBtn = document.getElementById("logout-btn");
     const errorMsg = document.getElementById("error-msg");
 
+    const clientView = document.getElementById("clientView");
+    const therapistView = document.getElementById("therapistView");
+    const reflectionForm = document.getElementById("reflectionForm");
+    const reflectionStatus = document.getElementById("reflectionStatus");
+    const clientReflectionsList = document.getElementById("clientReflectionsList");
+    const therapistReflectionsList = document.getElementById("therapistReflectionsList");
+    const refreshReflectionsBtn = document.getElementById("refreshReflectionsBtn");
+
     function setError(message = "") {
       errorMsg.textContent = message;
+    }
+
+    function renderList(listEl, rows, emptyText) {
+      listEl.innerHTML = "";
+      if (!rows || rows.length === 0) {
+        const li = document.createElement("li");
+        li.textContent = emptyText;
+        listEl.appendChild(li);
+        return;
+      }
+      for (const row of rows) {
+        const li = document.createElement("li");
+        const dateStr = new Date(row.created_at).toLocaleString("nl-BE");
+        li.textContent = `${row.title} (${dateStr}) — ${row.body}`;
+        listEl.appendChild(li);
+      }
+    }
+
+    async function loadClientReflections(userId) {
+      const { data, error } = await supabase
+        .from("reflections")
+        .select("id, title, body, created_at")
+        .eq("client_id", userId)
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        reflectionStatus.textContent = `Fout bij laden: ${error.message}`;
+        return;
+      }
+      renderList(clientReflectionsList, data, "Je hebt nog geen reflecties opgeslagen.");
+    }
+
+    async function loadTherapistReflections() {
+      const { data, error } = await supabase
+        .from("reflections")
+        .select("id, client_id, title, body, created_at")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        therapistReflectionsList.innerHTML = `<li>Fout bij laden: ${error.message}</li>`;
+        return;
+      }
+      renderList(therapistReflectionsList, data, "Er zijn nog geen reflecties beschikbaar.");
+    }
+
+    async function showRoleDashboard(user, role) {
+      clientView.hidden = role !== "client";
+      therapistView.hidden = role !== "therapist";
+
+      if (role === "client") {
+        await loadClientReflections(user.id);
+      } else if (role === "therapist") {
+        await loadTherapistReflections();
+      }
     }
 
     async function loadProfile(user) {
@@ -205,10 +292,14 @@
         <strong>E-mail:</strong> ${escapeHtml(user.email)}<br />
         <strong>Rol in database:</strong> <code>${escapeHtml(data.role)}</code>
       `;
+
+      await showRoleDashboard(user, data.role);
     }
 
     function showLogin() {
       sessionView.classList.add("hidden");
+      if (clientView) clientView.hidden = true;
+      if (therapistView) therapistView.hidden = true;
       loginForm.classList.remove("hidden");
       loginForm.reset();
     }
@@ -246,97 +337,35 @@
       showLogin();
     });
 
+    reflectionForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      reflectionStatus.textContent = "Bezig met opslaan...";
+
+      const { data: { user } } = await supabase.auth.getUser();
+      const title = document.getElementById("reflectionTitle").value.trim();
+      const body = document.getElementById("reflectionBody").value.trim();
+
+      const { error } = await supabase
+        .from("reflections")
+        .insert({ client_id: user.id, title, body });
+
+      if (error) {
+        reflectionStatus.textContent = `Opslaan mislukt: ${error.message}`;
+        return;
+      }
+
+      reflectionForm.reset();
+      reflectionStatus.textContent = "Reflectie opgeslagen.";
+      await loadClientReflections(user.id);
+    });
+
+    refreshReflectionsBtn?.addEventListener("click", loadTherapistReflections);
+
     // Controleer bij openen of er al een actieve sessie is
     const { data: { session } } = await supabase.auth.getSession();
     if (session?.user) {
       await loadProfile(session.user);
     }
-    const clientView = document.getElementById("clientView");
-const therapistView = document.getElementById("therapistView");
-const reflectionForm = document.getElementById("reflectionForm");
-const reflectionStatus = document.getElementById("reflectionStatus");
-const clientReflectionsList = document.getElementById("clientReflectionsList");
-const therapistReflectionsList = document.getElementById("therapistReflectionsList");
-const refreshReflectionsBtn = document.getElementById("refreshReflectionsBtn");
-
-function renderList(listEl, rows, emptyText) {
-  listEl.innerHTML = "";
-  if (!rows || rows.length === 0) {
-    const li = document.createElement("li");
-    li.textContent = emptyText;
-    listEl.appendChild(li);
-    return;
-  }
-  for (const row of rows) {
-    const li = document.createElement("li");
-    const dateStr = new Date(row.created_at).toLocaleString("nl-BE");
-    li.textContent = `${row.title} (${dateStr}) — ${row.body}`;
-    listEl.appendChild(li);
-  }
-}
-
-async function loadClientReflections(userId) {
-  const { data, error } = await supabase
-    .from("reflections")
-    .select("id, title, body, created_at")
-    .eq("client_id", userId)
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    reflectionStatus.textContent = `Fout bij laden: ${error.message}`;
-    return;
-  }
-  renderList(clientReflectionsList, data, "Je hebt nog geen reflecties opgeslagen.");
-}
-
-async function loadTherapistReflections() {
-  const { data, error } = await supabase
-    .from("reflections")
-    .select("id, client_id, title, body, created_at")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    therapistReflectionsList.innerHTML = `<li>Fout bij laden: ${error.message}</li>`;
-    return;
-  }
-  renderList(therapistReflectionsList, data, "Er zijn nog geen reflecties beschikbaar.");
-}
-
-async function showRoleDashboard(user, role) {
-  clientView.hidden = role !== "client";
-  therapistView.hidden = role !== "therapist";
-
-  if (role === "client") {
-    await loadClientReflections(user.id);
-  } else if (role === "therapist") {
-    await loadTherapistReflections();
-  }
-}
-
-reflectionForm?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  reflectionStatus.textContent = "Bezig met opslaan...";
-
-  const { data: { user } } = await supabase.auth.getUser();
-  const title = document.getElementById("reflectionTitle").value.trim();
-  const body = document.getElementById("reflectionBody").value.trim();
-
-  const { error } = await supabase
-    .from("reflections")
-    .insert({ client_id: user.id, title, body });
-
-  if (error) {
-    reflectionStatus.textContent = `Opslaan mislukt: ${error.message}`;
-    return;
-  }
-
-  reflectionForm.reset();
-  reflectionStatus.textContent = "Reflectie opgeslagen.";
-  await loadClientReflections(user.id);
-});
-
-refreshReflectionsBtn?.addEventListener("click", loadTherapistReflections);
-
   </script>
 </body>
 </html>
