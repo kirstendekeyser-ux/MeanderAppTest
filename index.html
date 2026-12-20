@@ -128,6 +128,16 @@
 
       <button type="submit">Inloggen</button>
     </form>
+
+
+    <!-- Ingelogde weergave -->
+    <section id="session-view" class="hidden">
+      <div class="status-box" id="profile-info"></div>
+      <button type="button" id="logout-btn" class="secondary">Uitloggen</button>
+    </section>
+
+    <div id="error-msg" class="error" role="alert"></div>
+  </main>
 <div id="clientView" hidden>
   <h2>Cliëntweergave — Nieuwe reflectie</h2>
   <form id="reflectionForm">
@@ -152,16 +162,6 @@
   <button type="button" id="refreshReflectionsBtn">Vernieuwen</button>
   <ul id="therapistReflectionsList"></ul>
 </div>
-
-    <!-- Ingelogde weergave -->
-    <section id="session-view" class="hidden">
-      <div class="status-box" id="profile-info"></div>
-      <button type="button" id="logout-btn" class="secondary">Uitloggen</button>
-    </section>
-
-    <div id="error-msg" class="error" role="alert"></div>
-  </main>
-
   <script type="module">
     import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
