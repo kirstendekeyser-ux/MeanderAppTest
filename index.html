@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Praktijkportaal — Test Login</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --card: #ffffff;
+      --ink: #1e2421;
+      --muted: #5c6660;
+      --accent: #2f5d50;
+      --border: #dfe4e1;
+      --error: #9e2a2b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      padding: 1.5rem;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.75rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
+    }
+
+    h1 {
+      margin: 0 0 0.4rem;
+      font-size: 1.35rem;
+    }
+
+    p.sub {
+      margin: 0 0 1.25rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+    }
+
+    input {
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      margin-bottom: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      color: var(--ink);
+    }
+
+    input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    button {
+      width: 100%;
+      padding: 0.7rem 1rem;
+      border: 0;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      background: #eef2f0;
+      color: var(--ink);
+      margin-top: 0.75rem;
+    }
+
+    .status-box {
+      margin-top: 1rem;
+      padding: 0.9rem;
+      border-radius: 8px;
+      background: #f3f7f5;
+      border: 1px solid var(--border);
+      font-size: 0.92rem;
+      line-height: 1.5;
+    }
+
+    .error {
+      color: var(--error);
+      font-size: 0.9rem;
+      margin-top: 0.75rem;
+      min-height: 1.2em;
+    }
+
+    .hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1>Praktijkportaal</h1>
+    <p class="sub">Eerste verbindingstest met Supabase</p>
+
+    <!-- Inlogformulier -->
+    <form id="login-form">
+      <label for="email">E-mailadres</label>
+      <input id="email" type="email" required autocomplete="email" />
+
+      <label for="password">Wachtwoord</label>
+      <input id="password" type="password" required autocomplete="current-password" />
+
+      <button type="submit">Inloggen</button>
+    </form>
+
+    <!-- Ingelogde weergave -->
+    <section id="session-view" class="hidden">
+      <div class="status-box" id="profile-info"></div>
+      <button type="button" id="logout-btn" class="secondary">Uitloggen</button>
+    </section>
+
+    <div id="error-msg" class="error" role="alert"></div>
+  </main>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    // Vul hier jouw eigen Project URL en anon public key uit Supabase in:
+    const SUPABASE_URL = "https://JOUW-PROJECT-ID.supabase.co";
+    const SUPABASE_ANON_KEY = "JOUW-ANON-PUBLIC-KEY";
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const loginForm = document.getElementById("login-form");
+    const sessionView = document.getElementById("session-view");
+    const profileInfo = document.getElementById("profile-info");
+    const logoutBtn = document.getElementById("logout-btn");
+    const errorMsg = document.getElementById("error-msg");
+
+    function setError(message = "") {
+      errorMsg.textContent = message;
+    }
+
+    async function loadProfile(user) {
+      setError("");
+
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("id, role, display_name")
+        .eq("id", user.id)
+        .single();
+
+      if (error) {
+        setError("Ingelogd, maar profiel kon niet worden opgehaald: " + error.message);
+        return;
+      }
+
+      loginForm.classList.add("hidden");
+      sessionView.classList.remove("hidden");
+
+      profileInfo.innerHTML = `
+        <strong>Ingelogd als:</strong> ${escapeHtml(data.display_name)}<br />
+        <strong>E-mail:</strong> ${escapeHtml(user.email)}<br />
+        <strong>Rol in database:</strong> <code>${escapeHtml(data.role)}</code>
+      `;
+    }
+
+    function showLogin() {
+      sessionView.classList.add("hidden");
+      loginForm.classList.remove("hidden");
+      loginForm.reset();
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    loginForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      setError("");
+
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        setError("Inloggen mislukt: " + error.message);
+        return;
+      }
+
+      if (data.user) {
+        await loadProfile(data.user);
+      }
+    });
+
+    logoutBtn.addEventListener("click", async () => {
+      setError("");
+      await supabase.auth.signOut();
+      showLogin();
+    });
+
+    // Controleer bij openen of er al een actieve sessie is
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) {
+      await loadProfile(session.user);
+    }
+  </script>
+</body>
+</html>
