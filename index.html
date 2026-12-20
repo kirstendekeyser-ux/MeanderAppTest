@@ -227,7 +227,8 @@
       for (const row of rows) {
         const li = document.createElement("li");
         const dateStr = new Date(row.created_at).toLocaleString("nl-BE");
-        li.textContent = `${row.title} (${dateStr}) — ${row.body}`;
+        const text = row.body ?? row.content ?? "";
+        li.textContent = `${row.title} (${dateStr}) — ${text}`;
         listEl.appendChild(li);
       }
     }
@@ -235,7 +236,7 @@
     async function loadClientReflections(userId) {
       const { data, error } = await supabase
         .from("reflections")
-        .select("id, title, body, created_at")
+        .select("id, title, body, content, created_at")
         .eq("client_id", userId)
         .order("created_at", { ascending: false });
 
@@ -249,7 +250,7 @@
     async function loadTherapistReflections() {
       const { data, error } = await supabase
         .from("reflections")
-        .select("id, client_id, title, body, created_at")
+        .select("id, client_id, title, body, content, created_at")
         .order("created_at", { ascending: false });
 
       if (error) {
@@ -347,7 +348,7 @@
 
       const { error } = await supabase
         .from("reflections")
-        .insert({ client_id: user.id, title, body });
+        .insert({ client_id: user.id, title, content: body, body });
 
       if (error) {
         reflectionStatus.textContent = `Opslaan mislukt: ${error.message}`;
