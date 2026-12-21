@@ -14,6 +14,7 @@
       --accent-soft: #eef4f2;
       --border: #dfe4e1;
       --error: #9e2a2b;
+      --error-soft: #fbeeee;
     }
 
     * {
@@ -116,20 +117,31 @@
 
     button.small {
       width: auto;
-      padding: 0.45rem 0.85rem;
-      font-size: 0.88rem;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.84rem;
       margin-top: 0;
     }
 
-    ul {
-      padding-left: 1.2rem;
-      margin: 0.5rem 0 0;
+    button.danger-outline {
+      background: #ffffff;
+      color: var(--error);
+      border: 1px solid #e6c6c6;
     }
 
-    li {
-      margin-bottom: 0.5rem;
-      line-height: 1.45;
-      font-size: 0.92rem;
+    button.danger-outline:hover {
+      background: var(--error-soft);
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    .form-actions button.secondary {
+      margin-top: 0;
+      width: auto;
+      padding: 0.7rem 1rem;
     }
 
     .status-box {
@@ -271,10 +283,16 @@
       margin-bottom: 0.2rem;
     }
 
+    .entry-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.65rem;
+    }
+
     .muted-note {
       font-size: 0.84rem;
       color: var(--muted);
-      margin-top: 0.25rem;
+      margin-top: 0.4rem;
     }
   </style>
 </head>
@@ -301,7 +319,7 @@
 
       <!-- Cliëntweergave -->
       <div id="clientView" hidden>
-        <h2>Cliëntweergave — Nieuwe reflectie</h2>
+        <h2 id="reflectionFormHeading">Cliëntweergave — Nieuwe reflectie</h2>
         <form id="reflectionForm">
           <label for="reflectionTitle">Titel</label>
           <input type="text" id="reflectionTitle" required placeholder="Bijv. vandaag tijdens het eten" />
@@ -309,12 +327,15 @@
           <label for="reflectionBody">Reflectie</label>
           <textarea id="reflectionBody" rows="8" required placeholder="Wat viel je op of bleef hangen?"></textarea>
 
-          <button type="submit">Reflectie opslaan</button>
+          <div class="form-actions">
+            <button type="submit" id="reflectionSubmitBtn">Reflectie opslaan</button>
+            <button type="button" id="reflectionCancelBtn" class="secondary" hidden>Annuleren</button>
+          </div>
         </form>
         <p id="reflectionStatus" class="muted-note"></p>
 
         <h3>Mijn reflecties</h3>
-        <ul id="clientReflectionsList"></ul>
+        <div id="clientReflectionsList"></div>
       </div>
 
       <!-- Therapeutweergave: klikbaar cliëntenoverzicht + dossier -->
@@ -343,7 +364,7 @@
                 <button type="button" id="tabNotes" class="tab-btn" role="tab">Interne sessienotities</button>
               </div>
 
-              <!-- Tab: Gedeelde reflecties -->
+              <!-- Tab: Gedeelde reflecties (alleen-lezen voor therapeut) -->
               <div id="panelReflections">
                 <div id="therapistReflectionsList"></div>
               </div>
@@ -357,7 +378,10 @@
                   <label for="noteBody">Interne notitie (enkel zichtbaar voor jou)</label>
                   <textarea id="noteBody" rows="5" required placeholder="Kernpunten, procesverloop, werkafspraken..."></textarea>
 
-                  <button type="submit">Notitie opslaan</button>
+                  <div class="form-actions">
+                    <button type="submit" id="noteSubmitBtn">Notitie opslaan</button>
+                    <button type="button" id="noteCancelBtn" class="secondary" hidden>Annuleren</button>
+                  </div>
                 </form>
                 <p id="noteStatus" class="muted-note"></p>
 
@@ -389,13 +413,19 @@
     const logoutBtn = document.getElementById("logout-btn");
     const errorMsg = document.getElementById("error-msg");
 
+    // Cliënt-elementen
     const clientView = document.getElementById("clientView");
-    const therapistView = document.getElementById("therapistView");
+    const reflectionFormHeading = document.getElementById("reflectionFormHeading");
     const reflectionForm = document.getElementById("reflectionForm");
+    const reflectionTitleInput = document.getElementById("reflectionTitle");
+    const reflectionBodyInput = document.getElementById("reflectionBody");
+    const reflectionSubmitBtn = document.getElementById("reflectionSubmitBtn");
+    const reflectionCancelBtn = document.getElementById("reflectionCancelBtn");
     const reflectionStatus = document.getElementById("reflectionStatus");
     const clientReflectionsList = document.getElementById("clientReflectionsList");
 
     // Therapeut dossier-elementen
+    const therapistView = document.getElementById("therapistView");
     const clientsListEl = document.getElementById("clientsList");
     const refreshClientsBtn = document.getElementById("refreshClientsBtn");
     const dossierPlaceholder = document.getElementById("dossierPlaceholder");
@@ -409,11 +439,15 @@
     const noteForm = document.getElementById("noteForm");
     const noteDateInput = document.getElementById("noteDate");
     const noteBodyInput = document.getElementById("noteBody");
+    const noteSubmitBtn = document.getElementById("noteSubmitBtn");
+    const noteCancelBtn = document.getElementById("noteCancelBtn");
     const noteStatus = document.getElementById("noteStatus");
     const sessionNotesList = document.getElementById("sessionNotesList");
 
     let currentUser = null;
     let selectedClientId = null;
+    let editingReflectionId = null;
+    let editingNoteId = null;
 
     function setError(message = "") {
       errorMsg.textContent = message;
@@ -435,25 +469,26 @@
       panelNotes.hidden = showReflections;
     }
 
-    function renderClientReflectionList(listEl, rows, emptyText) {
-      listEl.innerHTML = "";
-      if (!rows || rows.length === 0) {
-        const li = document.createElement("li");
-        li.textContent = emptyText;
-        listEl.appendChild(li);
-        return;
-      }
-      for (const row of rows) {
-        const li = document.createElement("li");
-        const dateStr = new Date(row.created_at).toLocaleString("nl-BE");
-        const text = row.body ?? row.content ?? "";
-        li.textContent = `${row.title} (${dateStr}) — ${text}`;
-        listEl.appendChild(li);
-      }
+    function resetReflectionForm() {
+      editingReflectionId = null;
+      reflectionForm.reset();
+      reflectionFormHeading.textContent = "Cliëntweergave — Nieuwe reflectie";
+      reflectionSubmitBtn.textContent = "Reflectie opslaan";
+      reflectionCancelBtn.hidden = true;
     }
 
-    function renderEntryCards(container, rows, emptyText, isNote = false) {
+    function resetNoteForm() {
+      editingNoteId = null;
+      noteBodyInput.value = "";
+      noteDateInput.value = new Date().toISOString().split("T")[0];
+      noteSubmitBtn.textContent = "Notitie opslaan";
+      noteCancelBtn.hidden = true;
+    }
+
+    function renderEntryCards(container, rows, emptyText, options = {}) {
+      const { isNote = false, allowActions = false, onEdit = null, onDelete = null } = options;
       container.innerHTML = "";
+
       if (!rows || rows.length === 0) {
         const p = document.createElement("p");
         p.className = "dossier-empty";
@@ -488,6 +523,27 @@
         bodyEl.style.whiteSpace = "pre-wrap";
         card.appendChild(bodyEl);
 
+        if (allowActions && onEdit && onDelete) {
+          const actions = document.createElement("div");
+          actions.className = "entry-actions";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "secondary small";
+          editBtn.textContent = "Bewerken";
+          editBtn.addEventListener("click", () => onEdit(row));
+
+          const deleteBtn = document.createElement("button");
+          deleteBtn.type = "button";
+          deleteBtn.className = "danger-outline small";
+          deleteBtn.textContent = "Verwijderen";
+          deleteBtn.addEventListener("click", () => onDelete(row));
+
+          actions.appendChild(editBtn);
+          actions.appendChild(deleteBtn);
+          card.appendChild(actions);
+        }
+
         container.appendChild(card);
       }
     }
@@ -503,7 +559,42 @@
         reflectionStatus.textContent = `Fout bij laden: ${error.message}`;
         return;
       }
-      renderClientReflectionList(clientReflectionsList, data, "Je hebt nog geen reflecties opgeslagen.");
+
+      renderEntryCards(clientReflectionsList, data, "Je hebt nog geen reflecties opgeslagen.", {
+        isNote: false,
+        allowActions: true,
+        onEdit: (row) => {
+          editingReflectionId = row.id;
+          reflectionTitleInput.value = row.title ?? "";
+          reflectionBodyInput.value = row.body ?? row.content ?? "";
+          reflectionFormHeading.textContent = "Reflectie bewerken";
+          reflectionSubmitBtn.textContent = "Wijzigingen opslaan";
+          reflectionCancelBtn.hidden = false;
+          reflectionStatus.textContent = "Pas je reflectie aan en klik op 'Wijzigingen opslaan'.";
+          reflectionTitleInput.focus();
+        },
+        onDelete: async (row) => {
+          if (!confirm(`Weet je zeker dat je "${row.title}" wilt verwijderen?`)) return;
+          reflectionStatus.textContent = "Bezig met verwijderen...";
+
+          const { error: deleteError } = await supabase
+            .from("reflections")
+            .delete()
+            .eq("id", row.id)
+            .eq("client_id", userId);
+
+          if (deleteError) {
+            reflectionStatus.textContent = `Verwijderen mislukt: ${deleteError.message}`;
+            return;
+          }
+
+          if (editingReflectionId === row.id) {
+            resetReflectionForm();
+          }
+          reflectionStatus.textContent = "Reflectie verwijderd.";
+          await loadClientReflections(userId);
+        }
+      });
     }
 
     async function loadAssignedClients() {
@@ -542,12 +633,8 @@
       dossierPlaceholder.hidden = true;
       dossierContent.hidden = false;
       noteStatus.textContent = "";
+      resetNoteForm();
 
-      if (!noteDateInput.value) {
-        noteDateInput.value = new Date().toISOString().split("T")[0];
-      }
-
-      // Markeer actieve knop in de lijst
       for (const btn of clientsListEl.querySelectorAll(".client-btn")) {
         btn.classList.toggle("active", btn.textContent === (client.display_name || "Naamloze cliënt"));
       }
@@ -572,7 +659,10 @@
         return;
       }
 
-      renderEntryCards(therapistReflectionsList, data, "Deze cliënt heeft nog geen reflecties gedeeld.", false);
+      renderEntryCards(therapistReflectionsList, data, "Deze cliënt heeft nog geen reflecties gedeeld.", {
+        isNote: false,
+        allowActions: false
+      });
     }
 
     async function loadSessionNotesForClient(clientId) {
@@ -590,7 +680,41 @@
         return;
       }
 
-      renderEntryCards(sessionNotesList, data, "Nog geen interne sessienotities voor deze cliënt.", true);
+      renderEntryCards(sessionNotesList, data, "Nog geen interne sessienotities voor deze cliënt.", {
+        isNote: true,
+        allowActions: true,
+        onEdit: (row) => {
+          editingNoteId = row.id;
+          noteDateInput.value = row.session_date || new Date().toISOString().split("T")[0];
+          noteBodyInput.value = row.note ?? "";
+          noteSubmitBtn.textContent = "Wijzigingen opslaan";
+          noteCancelBtn.hidden = false;
+          noteStatus.textContent = "Pas de sessienotitie aan en klik op 'Wijzigingen opslaan'.";
+          noteBodyInput.focus();
+        },
+        onDelete: async (row) => {
+          const d = row.session_date ? new Date(row.session_date + "T00:00:00").toLocaleDateString("nl-BE") : "deze sessie";
+          if (!confirm(`Weet je zeker dat je de interne notitie van ${d} wilt verwijderen?`)) return;
+          noteStatus.textContent = "Bezig met verwijderen...";
+
+          const { error: deleteError } = await supabase
+            .from("session_notes")
+            .delete()
+            .eq("id", row.id)
+            .eq("therapist_id", currentUser.id);
+
+          if (deleteError) {
+            noteStatus.textContent = `Verwijderen mislukt: ${deleteError.message}`;
+            return;
+          }
+
+          if (editingNoteId === row.id) {
+            resetNoteForm();
+          }
+          noteStatus.textContent = "Sessienotitie verwijderd.";
+          await loadSessionNotesForClient(clientId);
+        }
+      });
     }
 
     async function showRoleDashboard(user, role) {
@@ -602,9 +726,11 @@
       mainCard.classList.toggle("wide", isTherapist);
 
       if (role === "client") {
+        resetReflectionForm();
         await loadClientReflections(user.id);
       } else if (isTherapist) {
         selectedClientId = null;
+        resetNoteForm();
         dossierPlaceholder.hidden = false;
         dossierContent.hidden = true;
         setActiveTab("reflections");
@@ -641,6 +767,8 @@
     function showLogin() {
       currentUser = null;
       selectedClientId = null;
+      resetReflectionForm();
+      resetNoteForm();
       mainCard.classList.remove("wide");
       sessionView.classList.add("hidden");
       if (clientView) clientView.hidden = true;
@@ -678,51 +806,87 @@
 
     reflectionForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
-      reflectionStatus.textContent = "Bezig met opslaan...";
+      reflectionStatus.textContent = editingReflectionId ? "Bezig met bijwerken..." : "Bezig met opslaan...";
 
       const { data: { user } } = await supabase.auth.getUser();
-      const title = document.getElementById("reflectionTitle").value.trim();
-      const body = document.getElementById("reflectionBody").value.trim();
+      const title = reflectionTitleInput.value.trim();
+      const body = reflectionBodyInput.value.trim();
 
-      const { error } = await supabase
-        .from("reflections")
-        .insert({ client_id: user.id, title, content: body, body });
+      let error = null;
+
+      if (editingReflectionId) {
+        const res = await supabase
+          .from("reflections")
+          .update({ title, content: body, body })
+          .eq("id", editingReflectionId)
+          .eq("client_id", user.id);
+        error = res.error;
+      } else {
+        const res = await supabase
+          .from("reflections")
+          .insert({ client_id: user.id, title, content: body, body });
+        error = res.error;
+      }
 
       if (error) {
         reflectionStatus.textContent = `Opslaan mislukt: ${error.message}`;
         return;
       }
 
-      reflectionForm.reset();
-      reflectionStatus.textContent = "Reflectie opgeslagen.";
+      const wasEditing = Boolean(editingReflectionId);
+      resetReflectionForm();
+      reflectionStatus.textContent = wasEditing ? "Reflectie bijgewerkt." : "Reflectie opgeslagen.";
       await loadClientReflections(user.id);
+    });
+
+    reflectionCancelBtn?.addEventListener("click", () => {
+      resetReflectionForm();
+      reflectionStatus.textContent = "Bewerken geannuleerd.";
     });
 
     noteForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!selectedClientId || !currentUser) return;
 
-      noteStatus.textContent = "Notitie opslaan...";
+      noteStatus.textContent = editingNoteId ? "Notitie bijwerken..." : "Notitie opslaan...";
       const session_date = noteDateInput.value;
       const note = noteBodyInput.value.trim();
 
-      const { error } = await supabase
-        .from("session_notes")
-        .insert({
-          client_id: selectedClientId,
-          therapist_id: currentUser.id,
-          session_date,
-          note
-        });
+      let error = null;
+
+      if (editingNoteId) {
+        const res = await supabase
+          .from("session_notes")
+          .update({ session_date, note })
+          .eq("id", editingNoteId)
+          .eq("therapist_id", currentUser.id);
+        error = res.error;
+      } else {
+        const res = await supabase
+          .from("session_notes")
+          .insert({
+            client_id: selectedClientId,
+            therapist_id: currentUser.id,
+            session_date,
+            note
+          });
+        error = res.error;
+      }
 
       if (error) {
         noteStatus.textContent = `Opslaan mislukt: ${error.message}`;
         return;
       }
 
-      noteBodyInput.value = "";
-      noteStatus.textContent = "Interne sessienotitie opgeslagen.";
+      const wasEditing = Boolean(editingNoteId);
+      resetNoteForm();
+      noteStatus.textContent = wasEditing ? "Sessienotitie bijgewerkt." : "Interne sessienotitie opgeslagen.";
       await loadSessionNotesForClient(selectedClientId);
+    });
+
+    noteCancelBtn?.addEventListener("click", () => {
+      resetNoteForm();
+      noteStatus.textContent = "Bewerken geannuleerd.";
     });
 
     tabReflections?.addEventListener("click", () => setActiveTab("reflections"));
