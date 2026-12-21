@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Praktijkportaal — Cliëntendossiers</title>
+  <title>Praktijkportaal — Berichten & Cliëntendossiers</title>
   <style>
     :root {
       --bg: #f6f5f2;
@@ -11,10 +11,13 @@
       --ink: #1e2421;
       --muted: #5c6660;
       --accent: #2f5d50;
-      --accent-soft: #eef4f2;
+      --accent-soft: #e6f0ec;
       --border: #dfe4e1;
       --error: #9e2a2b;
       --error-soft: #fbeeee;
+      --chat-bg: #f2f4f3;
+      --bubble-other: #ffffff;
+      --bubble-own: #2f5d50;
     }
 
     * {
@@ -34,7 +37,7 @@
 
     .card {
       width: 100%;
-      max-width: 480px;
+      max-width: 520px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -44,7 +47,7 @@
     }
 
     .card.wide {
-      max-width: 820px;
+      max-width: 860px;
     }
 
     h1 {
@@ -109,6 +112,11 @@
       cursor: pointer;
     }
 
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
     button.secondary {
       background: #eef2f0;
       color: var(--ink);
@@ -163,6 +171,126 @@
 
     .hidden {
       display: none;
+    }
+
+    /* Chat-interface */
+    .chat-container {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      background: var(--chat-bg);
+      margin-top: 0.75rem;
+    }
+
+    .chat-messages {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      padding: 1rem;
+      height: 360px;
+      overflow-y: auto;
+    }
+
+    .chat-empty {
+      color: var(--muted);
+      font-size: 0.9rem;
+      text-align: center;
+      margin: auto 0;
+    }
+
+    .bubble-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 82%;
+    }
+
+    .bubble-row.own {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .bubble-row.other {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .bubble {
+      padding: 0.6rem 0.85rem;
+      border-radius: 12px;
+      font-size: 0.94rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .bubble-row.own .bubble {
+      background: var(--bubble-own);
+      color: #ffffff;
+      border-bottom-right-radius: 3px;
+    }
+
+    .bubble-row.other .bubble {
+      background: var(--bubble-other);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 3px;
+    }
+
+    .bubble-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.2rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 0 0.2rem;
+    }
+
+    .bubble-delete {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      width: auto;
+      font-size: 0.75rem;
+      color: var(--error);
+      cursor: pointer;
+      font-weight: 500;
+      opacity: 0.8;
+    }
+
+    .bubble-delete:hover {
+      opacity: 1;
+      text-decoration: underline;
+    }
+
+    .chat-composer {
+      display: flex;
+      gap: 0.5rem;
+      padding: 0.75rem;
+      background: #ffffff;
+      border-top: 1px solid var(--border);
+      align-items: flex-end;
+    }
+
+    .chat-composer textarea {
+      margin-bottom: 0;
+      flex: 1;
+      min-height: 44px;
+      max-height: 120px;
+      padding: 0.6rem 0.75rem;
+      font-size: 0.95rem;
+      resize: none;
+    }
+
+    .chat-composer button {
+      width: auto;
+      padding: 0.65rem 1.1rem;
+      font-size: 0.92rem;
+      white-space: nowrap;
+      height: 44px;
     }
 
     /* Therapeut dossier layout */
@@ -278,11 +406,6 @@
       font-weight: 600;
     }
 
-    .entry-title {
-      font-weight: 600;
-      margin-bottom: 0.2rem;
-    }
-
     .entry-actions {
       display: flex;
       gap: 0.5rem;
@@ -299,7 +422,7 @@
 <body>
   <main class="card" id="main-card">
     <h1>Praktijkportaal</h1>
-    <p class="sub">Veilig portaal voor reflecties en cliëntendossiers</p>
+    <p class="sub">Afgesloten omgeving voor berichten en cliëntendossiers</p>
 
     <!-- Inlogformulier -->
     <form id="login-form">
@@ -317,28 +440,20 @@
       <div class="status-box" id="profile-info"></div>
       <button type="button" id="logout-btn" class="secondary">Uitloggen</button>
 
-      <!-- Cliëntweergave -->
+      <!-- Cliëntweergave: Afgesloten 1-op-1 chat -->
       <div id="clientView" hidden>
-        <h2 id="reflectionFormHeading">Cliëntweergave — Nieuwe reflectie</h2>
-        <form id="reflectionForm">
-          <label for="reflectionTitle">Titel</label>
-          <input type="text" id="reflectionTitle" required placeholder="Bijv. vandaag tijdens het eten" />
-
-          <label for="reflectionBody">Reflectie</label>
-          <textarea id="reflectionBody" rows="8" required placeholder="Wat viel je op of bleef hangen?"></textarea>
-
-          <div class="form-actions">
-            <button type="submit" id="reflectionSubmitBtn">Reflectie opslaan</button>
-            <button type="button" id="reflectionCancelBtn" class="secondary" hidden>Annuleren</button>
-          </div>
-        </form>
-        <p id="reflectionStatus" class="muted-note"></p>
-
-        <h3>Mijn reflecties</h3>
-        <div id="clientReflectionsList"></div>
+        <h2>Berichten met je therapeut</h2>
+        <div class="chat-container">
+          <div id="clientChatMessages" class="chat-messages"></div>
+          <form id="clientMessageForm" class="chat-composer">
+            <textarea id="clientMessageInput" rows="1" required placeholder="Schrijf een bericht... (Enter = versturen, Shift+Enter = nieuwe regel)"></textarea>
+            <button type="submit" id="clientSendBtn">Verstuur</button>
+          </form>
+        </div>
+        <p id="clientChatStatus" class="muted-note"></p>
       </div>
 
-      <!-- Therapeutweergave: klikbaar cliëntenoverzicht + dossier -->
+      <!-- Therapeutweergave: klikbaar cliëntenoverzicht + dossier (Berichten & Interne sessienotities) -->
       <div id="therapistView" hidden>
         <h2>Therapeutweergave — Cliëntendossiers</h2>
 
@@ -353,20 +468,27 @@
 
           <section class="dossier-panel">
             <div id="dossierPlaceholder" class="dossier-empty">
-              Selecteer links een cliënt om het dossier, de gedeelde reflecties en jouw interne sessienotities te bekijken.
+              Selecteer links een cliënt om het gesprek en jouw interne sessienotities te bekijken.
             </div>
 
             <div id="dossierContent" hidden>
               <h3 id="selectedClientName" style="margin-top: 0;"></h3>
 
               <div class="tabs" role="tablist">
-                <button type="button" id="tabReflections" class="tab-btn active" role="tab">Gedeelde reflecties</button>
+                <button type="button" id="tabMessages" class="tab-btn active" role="tab">Berichten</button>
                 <button type="button" id="tabNotes" class="tab-btn" role="tab">Interne sessienotities</button>
               </div>
 
-              <!-- Tab: Gedeelde reflecties (alleen-lezen voor therapeut) -->
-              <div id="panelReflections">
-                <div id="therapistReflectionsList"></div>
+              <!-- Tab: Berichten (1-op-1 chat met geselecteerde cliënt) -->
+              <div id="panelMessages">
+                <div class="chat-container">
+                  <div id="therapistChatMessages" class="chat-messages"></div>
+                  <form id="therapistMessageForm" class="chat-composer">
+                    <textarea id="therapistMessageInput" rows="1" required placeholder="Antwoord sturen... (Enter = versturen)"></textarea>
+                    <button type="submit" id="therapistSendBtn">Verstuur</button>
+                  </form>
+                </div>
+                <p id="therapistChatStatus" class="muted-note"></p>
               </div>
 
               <!-- Tab: Interne sessienotities -->
@@ -415,14 +537,10 @@
 
     // Cliënt-elementen
     const clientView = document.getElementById("clientView");
-    const reflectionFormHeading = document.getElementById("reflectionFormHeading");
-    const reflectionForm = document.getElementById("reflectionForm");
-    const reflectionTitleInput = document.getElementById("reflectionTitle");
-    const reflectionBodyInput = document.getElementById("reflectionBody");
-    const reflectionSubmitBtn = document.getElementById("reflectionSubmitBtn");
-    const reflectionCancelBtn = document.getElementById("reflectionCancelBtn");
-    const reflectionStatus = document.getElementById("reflectionStatus");
-    const clientReflectionsList = document.getElementById("clientReflectionsList");
+    const clientChatMessages = document.getElementById("clientChatMessages");
+    const clientMessageForm = document.getElementById("clientMessageForm");
+    const clientMessageInput = document.getElementById("clientMessageInput");
+    const clientChatStatus = document.getElementById("clientChatStatus");
 
     // Therapeut dossier-elementen
     const therapistView = document.getElementById("therapistView");
@@ -431,11 +549,16 @@
     const dossierPlaceholder = document.getElementById("dossierPlaceholder");
     const dossierContent = document.getElementById("dossierContent");
     const selectedClientNameEl = document.getElementById("selectedClientName");
-    const tabReflections = document.getElementById("tabReflections");
+    const tabMessages = document.getElementById("tabMessages");
     const tabNotes = document.getElementById("tabNotes");
-    const panelReflections = document.getElementById("panelReflections");
+    const panelMessages = document.getElementById("panelMessages");
     const panelNotes = document.getElementById("panelNotes");
-    const therapistReflectionsList = document.getElementById("therapistReflectionsList");
+
+    const therapistChatMessages = document.getElementById("therapistChatMessages");
+    const therapistMessageForm = document.getElementById("therapistMessageForm");
+    const therapistMessageInput = document.getElementById("therapistMessageInput");
+    const therapistChatStatus = document.getElementById("therapistChatStatus");
+
     const noteForm = document.getElementById("noteForm");
     const noteDateInput = document.getElementById("noteDate");
     const noteBodyInput = document.getElementById("noteBody");
@@ -446,8 +569,8 @@
 
     let currentUser = null;
     let selectedClientId = null;
-    let editingReflectionId = null;
     let editingNoteId = null;
+    let activeMessageChannel = null;
 
     function setError(message = "") {
       errorMsg.textContent = message;
@@ -462,19 +585,159 @@
     }
 
     function setActiveTab(tab) {
-      const showReflections = tab === "reflections";
-      tabReflections.classList.toggle("active", showReflections);
-      tabNotes.classList.toggle("active", !showReflections);
-      panelReflections.hidden = !showReflections;
-      panelNotes.hidden = showReflections;
+      const showMessages = tab === "messages";
+      tabMessages.classList.toggle("active", showMessages);
+      tabNotes.classList.toggle("active", !showMessages);
+      panelMessages.hidden = !showMessages;
+      panelNotes.hidden = showMessages;
+      if (showMessages) {
+        therapistChatMessages.scrollTop = therapistChatMessages.scrollHeight;
+      }
     }
 
-    function resetReflectionForm() {
-      editingReflectionId = null;
-      reflectionForm.reset();
-      reflectionFormHeading.textContent = "Cliëntweergave — Nieuwe reflectie";
-      reflectionSubmitBtn.textContent = "Reflectie opslaan";
-      reflectionCancelBtn.hidden = true;
+    function unsubscribeMessages() {
+      if (activeMessageChannel) {
+        supabase.removeChannel(activeMessageChannel);
+        activeMessageChannel = null;
+      }
+    }
+
+    function subscribeToMessages(clientId, onChange) {
+      unsubscribeMessages();
+      activeMessageChannel = supabase
+        .channel(`messages-client-${clientId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "messages",
+            filter: `client_id=eq.${clientId}`
+          },
+          () => {
+            onChange();
+          }
+        )
+        .subscribe();
+    }
+
+    function formatTime(isoString) {
+      const d = new Date(isoString);
+      return d.toLocaleString("nl-BE", {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function renderChatMessages(container, rows, currentUserId, onDelete) {
+      container.innerHTML = "";
+
+      if (!rows || rows.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "chat-empty";
+        empty.textContent = "Nog geen berichten. Stuur hieronder het eerste bericht.";
+        container.appendChild(empty);
+        return;
+      }
+
+      for (const msg of rows) {
+        const isOwn = msg.sender_id === currentUserId;
+        const row = document.createElement("div");
+        row.className = "bubble-row " + (isOwn ? "own" : "other");
+
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        bubble.textContent = msg.body ?? "";
+        row.appendChild(bubble);
+
+        const meta = document.createElement("div");
+        meta.className = "bubble-meta";
+
+        const timeEl = document.createElement("span");
+        timeEl.textContent = formatTime(msg.created_at);
+        meta.appendChild(timeEl);
+
+        if (isOwn && onDelete) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "bubble-delete";
+          delBtn.textContent = "Verwijder";
+          delBtn.addEventListener("click", () => onDelete(msg));
+          meta.appendChild(delBtn);
+        }
+
+        row.appendChild(meta);
+        container.appendChild(row);
+      }
+
+      // Scroll naar nieuwste bericht
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function loadMessages(clientId, container, statusEl) {
+      const { data, error } = await supabase
+        .from("messages")
+        .select("id, client_id, sender_id, body, created_at")
+        .eq("client_id", clientId)
+        .order("created_at", { ascending: true });
+
+      if (error) {
+        statusEl.textContent = `Fout bij laden van berichten: ${error.message}`;
+        return;
+      }
+
+      renderChatMessages(container, data, currentUser.id, async (msg) => {
+        if (!confirm("Dit bericht verwijderen?")) return;
+        statusEl.textContent = "Bericht verwijderen...";
+        const { error: deleteError } = await supabase
+          .from("messages")
+          .delete()
+          .eq("id", msg.id)
+          .eq("sender_id", currentUser.id);
+
+        if (deleteError) {
+          statusEl.textContent = `Verwijderen mislukt: ${deleteError.message}`;
+          return;
+        }
+        statusEl.textContent = "";
+        await loadMessages(clientId, container, statusEl);
+      });
+    }
+
+    async function sendMessage(clientId, inputEl, statusEl, container) {
+      const body = inputEl.value.trim();
+      if (!body || !currentUser) return;
+
+      inputEl.value = "";
+      statusEl.textContent = "Versturen...";
+
+      const { error } = await supabase
+        .from("messages")
+        .insert({
+          client_id: clientId,
+          sender_id: currentUser.id,
+          body
+        });
+
+      if (error) {
+        statusEl.textContent = `Versturen mislukt: ${error.message}`;
+        inputEl.value = body;
+        return;
+      }
+
+      statusEl.textContent = "";
+      await loadMessages(clientId, container, statusEl);
+    }
+
+    function bindEnterToSend(textareaEl, formEl) {
+      textareaEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          formEl.requestSubmit();
+        }
+      });
     }
 
     function resetNoteForm() {
@@ -485,10 +748,8 @@
       noteCancelBtn.hidden = true;
     }
 
-    function renderEntryCards(container, rows, emptyText, options = {}) {
-      const { isNote = false, allowActions = false, onEdit = null, onDelete = null } = options;
+    function renderNoteCards(container, rows, emptyText) {
       container.innerHTML = "";
-
       if (!rows || rows.length === 0) {
         const p = document.createElement("p");
         p.className = "dossier-empty";
@@ -503,98 +764,64 @@
 
         const meta = document.createElement("div");
         meta.className = "entry-meta";
-        if (isNote) {
-          const d = row.session_date ? new Date(row.session_date + "T00:00:00").toLocaleDateString("nl-BE") : "";
-          meta.textContent = `Sessiedatum: ${d}`;
-        } else {
-          meta.textContent = new Date(row.created_at).toLocaleString("nl-BE");
-        }
+        const d = row.session_date ? new Date(row.session_date + "T00:00:00").toLocaleDateString("nl-BE") : "";
+        meta.textContent = `Sessiedatum: ${d}`;
         card.appendChild(meta);
 
-        if (!isNote && row.title) {
-          const titleEl = document.createElement("div");
-          titleEl.className = "entry-title";
-          titleEl.textContent = row.title;
-          card.appendChild(titleEl);
-        }
-
         const bodyEl = document.createElement("div");
-        bodyEl.textContent = isNote ? (row.note ?? "") : (row.body ?? row.content ?? "");
+        bodyEl.textContent = row.note ?? "";
         bodyEl.style.whiteSpace = "pre-wrap";
         card.appendChild(bodyEl);
 
-        if (allowActions && onEdit && onDelete) {
-          const actions = document.createElement("div");
-          actions.className = "entry-actions";
+        const actions = document.createElement("div");
+        actions.className = "entry-actions";
 
-          const editBtn = document.createElement("button");
-          editBtn.type = "button";
-          editBtn.className = "secondary small";
-          editBtn.textContent = "Bewerken";
-          editBtn.addEventListener("click", () => onEdit(row));
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "secondary small";
+        editBtn.textContent = "Bewerken";
+        editBtn.addEventListener("click", () => {
+          editingNoteId = row.id;
+          noteDateInput.value = row.session_date || new Date().toISOString().split("T")[0];
+          noteBodyInput.value = row.note ?? "";
+          noteSubmitBtn.textContent = "Wijzigingen opslaan";
+          noteCancelBtn.hidden = false;
+          noteStatus.textContent = "Pas de sessienotitie aan en klik op 'Wijzigingen opslaan'.";
+          noteBodyInput.focus();
+        });
 
-          const deleteBtn = document.createElement("button");
-          deleteBtn.type = "button";
-          deleteBtn.className = "danger-outline small";
-          deleteBtn.textContent = "Verwijderen";
-          deleteBtn.addEventListener("click", () => onDelete(row));
-
-          actions.appendChild(editBtn);
-          actions.appendChild(deleteBtn);
-          card.appendChild(actions);
-        }
-
-        container.appendChild(card);
-      }
-    }
-
-    async function loadClientReflections(userId) {
-      const { data, error } = await supabase
-        .from("reflections")
-        .select("id, title, body, content, created_at")
-        .eq("client_id", userId)
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        reflectionStatus.textContent = `Fout bij laden: ${error.message}`;
-        return;
-      }
-
-      renderEntryCards(clientReflectionsList, data, "Je hebt nog geen reflecties opgeslagen.", {
-        isNote: false,
-        allowActions: true,
-        onEdit: (row) => {
-          editingReflectionId = row.id;
-          reflectionTitleInput.value = row.title ?? "";
-          reflectionBodyInput.value = row.body ?? row.content ?? "";
-          reflectionFormHeading.textContent = "Reflectie bewerken";
-          reflectionSubmitBtn.textContent = "Wijzigingen opslaan";
-          reflectionCancelBtn.hidden = false;
-          reflectionStatus.textContent = "Pas je reflectie aan en klik op 'Wijzigingen opslaan'.";
-          reflectionTitleInput.focus();
-        },
-        onDelete: async (row) => {
-          if (!confirm(`Weet je zeker dat je "${row.title}" wilt verwijderen?`)) return;
-          reflectionStatus.textContent = "Bezig met verwijderen...";
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "danger-outline small";
+        deleteBtn.textContent = "Verwijderen";
+        deleteBtn.addEventListener("click", async () => {
+          if (!confirm(`Weet je zeker dat je de interne notitie van ${d || "deze sessie"} wilt verwijderen?`)) return;
+          noteStatus.textContent = "Bezig met verwijderen...";
 
           const { error: deleteError } = await supabase
-            .from("reflections")
+            .from("session_notes")
             .delete()
             .eq("id", row.id)
-            .eq("client_id", userId);
+            .eq("therapist_id", currentUser.id);
 
           if (deleteError) {
-            reflectionStatus.textContent = `Verwijderen mislukt: ${deleteError.message}`;
+            noteStatus.textContent = `Verwijderen mislukt: ${deleteError.message}`;
             return;
           }
 
-          if (editingReflectionId === row.id) {
-            resetReflectionForm();
+          if (editingNoteId === row.id) {
+            resetNoteForm();
           }
-          reflectionStatus.textContent = "Reflectie verwijderd.";
-          await loadClientReflections(userId);
-        }
-      });
+          noteStatus.textContent = "Sessienotitie verwijderd.";
+          await loadSessionNotesForClient(selectedClientId);
+        });
+
+        actions.appendChild(editBtn);
+        actions.appendChild(deleteBtn);
+        card.appendChild(actions);
+
+        container.appendChild(card);
+      }
     }
 
     async function loadAssignedClients() {
@@ -633,6 +860,7 @@
       dossierPlaceholder.hidden = true;
       dossierContent.hidden = false;
       noteStatus.textContent = "";
+      therapistChatStatus.textContent = "";
       resetNoteForm();
 
       for (const btn of clientsListEl.querySelectorAll(".client-btn")) {
@@ -640,28 +868,12 @@
       }
 
       await Promise.all([
-        loadTherapistReflectionsForClient(client.id),
+        loadMessages(client.id, therapistChatMessages, therapistChatStatus),
         loadSessionNotesForClient(client.id)
       ]);
-    }
 
-    async function loadTherapistReflectionsForClient(clientId) {
-      therapistReflectionsList.innerHTML = `<p class="dossier-empty">Reflecties laden...</p>`;
-
-      const { data, error } = await supabase
-        .from("reflections")
-        .select("id, client_id, title, body, content, created_at")
-        .eq("client_id", clientId)
-        .order("created_at", { ascending: false });
-
-      if (error) {
-        therapistReflectionsList.innerHTML = `<p class="error" style="margin:0;">Fout bij laden: ${escapeHtml(error.message)}</p>`;
-        return;
-      }
-
-      renderEntryCards(therapistReflectionsList, data, "Deze cliënt heeft nog geen reflecties gedeeld.", {
-        isNote: false,
-        allowActions: false
+      subscribeToMessages(client.id, () => {
+        loadMessages(client.id, therapistChatMessages, therapistChatStatus);
       });
     }
 
@@ -680,41 +892,7 @@
         return;
       }
 
-      renderEntryCards(sessionNotesList, data, "Nog geen interne sessienotities voor deze cliënt.", {
-        isNote: true,
-        allowActions: true,
-        onEdit: (row) => {
-          editingNoteId = row.id;
-          noteDateInput.value = row.session_date || new Date().toISOString().split("T")[0];
-          noteBodyInput.value = row.note ?? "";
-          noteSubmitBtn.textContent = "Wijzigingen opslaan";
-          noteCancelBtn.hidden = false;
-          noteStatus.textContent = "Pas de sessienotitie aan en klik op 'Wijzigingen opslaan'.";
-          noteBodyInput.focus();
-        },
-        onDelete: async (row) => {
-          const d = row.session_date ? new Date(row.session_date + "T00:00:00").toLocaleDateString("nl-BE") : "deze sessie";
-          if (!confirm(`Weet je zeker dat je de interne notitie van ${d} wilt verwijderen?`)) return;
-          noteStatus.textContent = "Bezig met verwijderen...";
-
-          const { error: deleteError } = await supabase
-            .from("session_notes")
-            .delete()
-            .eq("id", row.id)
-            .eq("therapist_id", currentUser.id);
-
-          if (deleteError) {
-            noteStatus.textContent = `Verwijderen mislukt: ${deleteError.message}`;
-            return;
-          }
-
-          if (editingNoteId === row.id) {
-            resetNoteForm();
-          }
-          noteStatus.textContent = "Sessienotitie verwijderd.";
-          await loadSessionNotesForClient(clientId);
-        }
-      });
+      renderNoteCards(sessionNotesList, data, "Nog geen interne sessienotities voor deze cliënt.");
     }
 
     async function showRoleDashboard(user, role) {
@@ -726,14 +904,18 @@
       mainCard.classList.toggle("wide", isTherapist);
 
       if (role === "client") {
-        resetReflectionForm();
-        await loadClientReflections(user.id);
+        clientChatStatus.textContent = "";
+        await loadMessages(user.id, clientChatMessages, clientChatStatus);
+        subscribeToMessages(user.id, () => {
+          loadMessages(user.id, clientChatMessages, clientChatStatus);
+        });
       } else if (isTherapist) {
         selectedClientId = null;
+        unsubscribeMessages();
         resetNoteForm();
         dossierPlaceholder.hidden = false;
         dossierContent.hidden = true;
-        setActiveTab("reflections");
+        setActiveTab("messages");
         await loadAssignedClients();
       }
     }
@@ -765,9 +947,9 @@
     }
 
     function showLogin() {
+      unsubscribeMessages();
       currentUser = null;
       selectedClientId = null;
-      resetReflectionForm();
       resetNoteForm();
       mainCard.classList.remove("wide");
       sessionView.classList.add("hidden");
@@ -804,45 +986,20 @@
       showLogin();
     });
 
-    reflectionForm?.addEventListener("submit", async (e) => {
+    clientMessageForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
-      reflectionStatus.textContent = editingReflectionId ? "Bezig met bijwerken..." : "Bezig met opslaan...";
-
-      const { data: { user } } = await supabase.auth.getUser();
-      const title = reflectionTitleInput.value.trim();
-      const body = reflectionBodyInput.value.trim();
-
-      let error = null;
-
-      if (editingReflectionId) {
-        const res = await supabase
-          .from("reflections")
-          .update({ title, content: body, body })
-          .eq("id", editingReflectionId)
-          .eq("client_id", user.id);
-        error = res.error;
-      } else {
-        const res = await supabase
-          .from("reflections")
-          .insert({ client_id: user.id, title, content: body, body });
-        error = res.error;
-      }
-
-      if (error) {
-        reflectionStatus.textContent = `Opslaan mislukt: ${error.message}`;
-        return;
-      }
-
-      const wasEditing = Boolean(editingReflectionId);
-      resetReflectionForm();
-      reflectionStatus.textContent = wasEditing ? "Reflectie bijgewerkt." : "Reflectie opgeslagen.";
-      await loadClientReflections(user.id);
+      if (!currentUser) return;
+      await sendMessage(currentUser.id, clientMessageInput, clientChatStatus, clientChatMessages);
     });
 
-    reflectionCancelBtn?.addEventListener("click", () => {
-      resetReflectionForm();
-      reflectionStatus.textContent = "Bewerken geannuleerd.";
+    therapistMessageForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!selectedClientId || !currentUser) return;
+      await sendMessage(selectedClientId, therapistMessageInput, therapistChatStatus, therapistChatMessages);
     });
+
+    bindEnterToSend(clientMessageInput, clientMessageForm);
+    bindEnterToSend(therapistMessageInput, therapistMessageForm);
 
     noteForm?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -889,7 +1046,7 @@
       noteStatus.textContent = "Bewerken geannuleerd.";
     });
 
-    tabReflections?.addEventListener("click", () => setActiveTab("reflections"));
+    tabMessages?.addEventListener("click", () => setActiveTab("messages"));
     tabNotes?.addEventListener("click", () => setActiveTab("notes"));
     refreshClientsBtn?.addEventListener("click", loadAssignedClients);
 
