@@ -47,7 +47,7 @@
     }
 
     .card.wide {
-      max-width: 880px;
+      max-width: 900px;
     }
 
     h1 {
@@ -324,7 +324,7 @@
     /* Therapeut dossier layout */
     .dossier-grid {
       display: grid;
-      grid-template-columns: 240px 1fr;
+      grid-template-columns: 235px 1fr;
       gap: 1.25rem;
       margin-top: 1rem;
       align-items: start;
@@ -430,6 +430,7 @@
       margin: 0.75rem 0 1rem;
       border-bottom: 1px solid var(--border);
       padding-bottom: 0.6rem;
+      flex-wrap: wrap;
     }
 
     .tab-btn {
@@ -445,6 +446,60 @@
     .tab-btn.active {
       background: var(--accent);
       color: #ffffff;
+    }
+
+    /* Cliëntenfiche */
+    .fiche-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+    }
+
+    @media (max-width: 600px) {
+      .fiche-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .fiche-field-full {
+      grid-column: 1 / -1;
+    }
+
+    .fiche-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      background: #fafbfa;
+      margin-top: 1rem;
+    }
+
+    .fiche-card h4 {
+      margin: 0 0 0.65rem;
+      font-size: 0.95rem;
+    }
+
+    .fiche-summary-row {
+      margin-bottom: 0.55rem;
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+
+    .fiche-summary-row strong {
+      display: inline-block;
+      min-width: 145px;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .fiche-pre {
+      white-space: pre-wrap;
+      margin-top: 0.25rem;
+      padding: 0.65rem 0.8rem;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      line-height: 1.5;
     }
 
     .notes-filter-bar {
@@ -531,7 +586,7 @@
         <p id="clientChatStatus" class="muted-note"></p>
       </div>
 
-      <!-- Therapeutweergave: klikbaar cliëntenoverzicht + dossier (Berichten & Interne sessienotities) -->
+      <!-- Therapeutweergave: klikbaar cliëntenoverzicht + dossier -->
       <div id="therapistView" hidden>
         <h2>Therapeutweergave — Cliëntendossiers</h2>
 
@@ -546,19 +601,65 @@
 
           <section class="dossier-panel">
             <div id="dossierPlaceholder" class="dossier-empty">
-              Selecteer links een cliënt om het gesprek en jouw interne sessienotities te bekijken.
+              Selecteer links een cliënt om de cliëntenfiche, het gesprek en jouw interne sessienotities te bekijken.
             </div>
 
             <div id="dossierContent" hidden>
               <h3 id="selectedClientName" style="margin-top: 0;"></h3>
 
               <div class="tabs" role="tablist">
-                <button type="button" id="tabMessages" class="tab-btn active" role="tab">Berichten</button>
+                <button type="button" id="tabFiche" class="tab-btn active" role="tab">Cliëntenfiche</button>
+                <button type="button" id="tabMessages" class="tab-btn" role="tab">Berichten</button>
                 <button type="button" id="tabNotes" class="tab-btn" role="tab">Interne sessienotities</button>
               </div>
 
+              <!-- Tab: Cliëntenfiche (persoonsgegevens & eerste anamnese) -->
+              <div id="panelFiche">
+                <form id="ficheForm">
+                  <div class="fiche-grid">
+                    <div>
+                      <label for="ficheFullName">Volledige naam</label>
+                      <input type="text" id="ficheFullName" placeholder="Bijv. Jan Peeters" />
+                    </div>
+
+                    <div>
+                      <label for="ficheBirthYear">Geboortejaar</label>
+                      <input type="number" id="ficheBirthYear" min="1900" max="2026" placeholder="Bijv. 1988" />
+                    </div>
+
+                    <div>
+                      <label for="fichePhone">Telefoonnummer</label>
+                      <input type="tel" id="fichePhone" placeholder="Bijv. +32 470 00 00 00" />
+                    </div>
+
+                    <div>
+                      <label for="ficheIntakeDate">Datum eerste anamnese</label>
+                      <input type="date" id="ficheIntakeDate" />
+                    </div>
+
+                    <div class="fiche-field-full">
+                      <label for="ficheReason">Aanleiding &amp; eerste kernpunten anamnese</label>
+                      <textarea id="ficheReason" rows="4" placeholder="Waarom meldde de cliënt zich aan? Wat kwam in de eerste gesprekken naar voren?"></textarea>
+                    </div>
+
+                    <div class="fiche-field-full">
+                      <label for="ficheContext">Levenscontext, steunbronnen &amp; eerste aandachtspunten</label>
+                      <textarea id="ficheContext" rows="4" placeholder="Werk/studie, relaties/gezin, belangrijke achtergronden en eerste werkfocus..."></textarea>
+                    </div>
+                  </div>
+
+                  <button type="submit" id="ficheSaveBtn">Cliëntenfiche opslaan</button>
+                </form>
+                <p id="ficheStatus" class="muted-note"></p>
+
+                <div class="fiche-card" id="ficheSummaryCard">
+                  <h4>Overzicht cliëntenfiche</h4>
+                  <div id="ficheSummaryBody" class="dossier-empty">Nog geen fichegegevens opgeslagen voor deze cliënt.</div>
+                </div>
+              </div>
+
               <!-- Tab: Berichten (1-op-1 chat met geselecteerde cliënt) -->
-              <div id="panelMessages">
+              <div id="panelMessages" hidden>
                 <div class="chat-header-bar">
                   <input type="search" id="therapistChatSearch" class="chat-search-input" placeholder="Zoek in dit gesprek..." aria-label="Zoek in dit gesprek" />
                   <button type="button" id="therapistJumpBottomBtn" class="secondary small">Naar nieuwste</button>
@@ -637,10 +738,25 @@
     const dossierPlaceholder = document.getElementById("dossierPlaceholder");
     const dossierContent = document.getElementById("dossierContent");
     const selectedClientNameEl = document.getElementById("selectedClientName");
+
+    const tabFiche = document.getElementById("tabFiche");
     const tabMessages = document.getElementById("tabMessages");
     const tabNotes = document.getElementById("tabNotes");
+    const panelFiche = document.getElementById("panelFiche");
     const panelMessages = document.getElementById("panelMessages");
     const panelNotes = document.getElementById("panelNotes");
+
+    // Cliëntenfiche-elementen
+    const ficheForm = document.getElementById("ficheForm");
+    const ficheFullName = document.getElementById("ficheFullName");
+    const ficheBirthYear = document.getElementById("ficheBirthYear");
+    const fichePhone = document.getElementById("fichePhone");
+    const ficheIntakeDate = document.getElementById("ficheIntakeDate");
+    const ficheReason = document.getElementById("ficheReason");
+    const ficheContext = document.getElementById("ficheContext");
+    const ficheSaveBtn = document.getElementById("ficheSaveBtn");
+    const ficheStatus = document.getElementById("ficheStatus");
+    const ficheSummaryBody = document.getElementById("ficheSummaryBody");
 
     const therapistChatSearch = document.getElementById("therapistChatSearch");
     const therapistJumpBottomBtn = document.getElementById("therapistJumpBottomBtn");
@@ -665,12 +781,12 @@
     let activeMessageChannel = null;
     let therapistSidebarChannel = null;
 
-    // Gecachede lijsten in geheugen (geen localStorage) voor direct zoeken/filteren
+    // Gecachede lijsten in geheugen (geen localStorage)
     let clientMessagesCache = [];
     let therapistMessagesCache = [];
     let sessionNotesCache = [];
     let assignedClientsCache = [];
-    let clientLastActivityMap = new Map(); // clientId -> { latestAt, latestSenderId }
+    let clientLastActivityMap = new Map();
 
     function setError(message = "") {
       errorMsg.textContent = message;
@@ -685,12 +801,15 @@
     }
 
     function setActiveTab(tab) {
-      const showMessages = tab === "messages";
-      tabMessages.classList.toggle("active", showMessages);
-      tabNotes.classList.toggle("active", !showMessages);
-      panelMessages.hidden = !showMessages;
-      panelNotes.hidden = showMessages;
-      if (showMessages) {
+      tabFiche.classList.toggle("active", tab === "fiche");
+      tabMessages.classList.toggle("active", tab === "messages");
+      tabNotes.classList.toggle("active", tab === "notes");
+
+      panelFiche.hidden = tab !== "fiche";
+      panelMessages.hidden = tab !== "messages";
+      panelNotes.hidden = tab !== "notes";
+
+      if (tab === "messages") {
         therapistChatMessages.scrollTop = therapistChatMessages.scrollHeight;
       }
     }
@@ -781,6 +900,90 @@
         day: "2-digit",
         month: "2-digit"
       });
+    }
+
+    function formatIsoDateBe(dateStr) {
+      if (!dateStr) return "Niet ingevuld";
+      const d = new Date(dateStr + "T00:00:00");
+      if (Number.isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString("nl-BE");
+    }
+
+    function renderFicheSummary(fiche) {
+      if (!fiche) {
+        ficheSummaryBody.innerHTML = `<p class="dossier-empty">Nog geen fichegegevens opgeslagen voor deze cliënt.</p>`;
+        return;
+      }
+
+      const hasAny =
+        fiche.full_name ||
+        fiche.birth_year ||
+        fiche.phone ||
+        fiche.intake_date ||
+        fiche.intake_reason ||
+        fiche.intake_context;
+
+      if (!hasAny) {
+        ficheSummaryBody.innerHTML = `<p class="dossier-empty">Nog geen fichegegevens opgeslagen voor deze cliënt.</p>`;
+        return;
+      }
+
+      const ageText = fiche.birth_year
+        ? `${fiche.birth_year} (${Math.max(0, new Date().getFullYear() - Number(fiche.birth_year))} jr.)`
+        : "Niet ingevuld";
+
+      ficheSummaryBody.innerHTML = `
+        <div class="fiche-summary-row"><strong>Volledige naam:</strong> ${escapeHtml(fiche.full_name || "Niet ingevuld")}</div>
+        <div class="fiche-summary-row"><strong>Geboortejaar:</strong> ${escapeHtml(ageText)}</div>
+        <div class="fiche-summary-row"><strong>Telefoonnummer:</strong> ${escapeHtml(fiche.phone || "Niet ingevuld")}</div>
+        <div class="fiche-summary-row"><strong>Eerste anamnese:</strong> ${escapeHtml(formatIsoDateBe(fiche.intake_date))}</div>
+        <div class="fiche-summary-row">
+          <strong>Aanleiding &amp; anamnese:</strong>
+          <div class="fiche-pre">${escapeHtml(fiche.intake_reason || "Niet ingevuld")}</div>
+        </div>
+        <div class="fiche-summary-row" style="margin-bottom:0;">
+          <strong>Context &amp; aandachtspunten:</strong>
+          <div class="fiche-pre">${escapeHtml(fiche.intake_context || "Niet ingevuld")}</div>
+        </div>
+      `;
+    }
+
+    async function loadClientFiche(clientId, fallbackName = "") {
+      ficheStatus.textContent = "Cliëntenfiche laden...";
+      ficheFullName.value = fallbackName || "";
+      ficheBirthYear.value = "";
+      fichePhone.value = "";
+      ficheIntakeDate.value = "";
+      ficheReason.value = "";
+      ficheContext.value = "";
+
+      const { data, error } = await supabase
+        .from("client_profiles_fiche")
+        .select("client_id, full_name, birth_year, phone, intake_date, intake_reason, intake_context, updated_at")
+        .eq("client_id", clientId)
+        .maybeSingle();
+
+      if (error) {
+        ficheStatus.textContent = `Fout bij laden van fiche: ${error.message}`;
+        renderFicheSummary(null);
+        return;
+      }
+
+      ficheStatus.textContent = data?.updated_at
+        ? `Laatst bijgewerkt: ${new Date(data.updated_at).toLocaleString("nl-BE")}`
+        : "";
+
+      if (data) {
+        ficheFullName.value = data.full_name || fallbackName || "";
+        ficheBirthYear.value = data.birth_year ?? "";
+        fichePhone.value = data.phone || "";
+        ficheIntakeDate.value = data.intake_date || "";
+        ficheReason.value = data.intake_reason || "";
+        ficheContext.value = data.intake_context || "";
+        renderFicheSummary(data);
+      } else {
+        renderFicheSummary(null);
+      }
     }
 
     function renderChatMessages(container, rows, currentUserId, searchQuery, onDelete) {
@@ -1048,7 +1251,6 @@
         return;
       }
 
-      // Sorteer op meest recente activiteit (met fallback op naam)
       const sorted = [...assignedClientsCache].sort((a, b) => {
         const actA = clientLastActivityMap.get(a.id)?.latestAt || "";
         const actB = clientLastActivityMap.get(b.id)?.latestAt || "";
@@ -1117,7 +1319,8 @@
 
     async function selectClient(client) {
       selectedClientId = client.id;
-      selectedClientNameEl.textContent = `Dossier: ${client.display_name || "Naamloze cliënt"}`;
+      const clientLabel = client.display_name || "Naamloze cliënt";
+      selectedClientNameEl.textContent = `Dossier: ${clientLabel}`;
       dossierPlaceholder.hidden = true;
       dossierContent.hidden = false;
       noteStatus.textContent = "";
@@ -1128,6 +1331,7 @@
       renderClientsList();
 
       await Promise.all([
+        loadClientFiche(client.id, clientLabel),
         loadMessages(client.id, "therapist"),
         loadSessionNotesForClient(client.id)
       ]);
@@ -1185,7 +1389,7 @@
         resetNoteForm();
         dossierPlaceholder.hidden = false;
         dossierContent.hidden = true;
-        setActiveTab("messages");
+        setActiveTab("fiche");
         await loadAssignedClients();
         subscribeTherapistSidebar();
       }
@@ -1261,6 +1465,43 @@
       setError("");
       await supabase.auth.signOut();
       showLogin();
+    });
+
+    ficheForm?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!selectedClientId || !currentUser) return;
+
+      ficheStatus.textContent = "Cliëntenfiche opslaan...";
+      ficheSaveBtn.disabled = true;
+
+      const birthYearRaw = ficheBirthYear.value.trim();
+      const payload = {
+        client_id: selectedClientId,
+        therapist_id: currentUser.id,
+        full_name: ficheFullName.value.trim() || null,
+        birth_year: birthYearRaw ? Number(birthYearRaw) : null,
+        phone: fichePhone.value.trim() || null,
+        intake_date: ficheIntakeDate.value || null,
+        intake_reason: ficheReason.value.trim() || null,
+        intake_context: ficheContext.value.trim() || null,
+        updated_at: new Date().toISOString()
+      };
+
+      const { data, error } = await supabase
+        .from("client_profiles_fiche")
+        .upsert(payload, { onConflict: "client_id" })
+        .select("client_id, full_name, birth_year, phone, intake_date, intake_reason, intake_context, updated_at")
+        .single();
+
+      ficheSaveBtn.disabled = false;
+
+      if (error) {
+        ficheStatus.textContent = `Opslaan mislukt: ${error.message}`;
+        return;
+      }
+
+      ficheStatus.textContent = `Cliëntenfiche opgeslagen (${new Date(data.updated_at).toLocaleString("nl-BE")}).`;
+      renderFicheSummary(data);
     });
 
     clientMessageForm?.addEventListener("submit", async (e) => {
@@ -1370,6 +1611,7 @@
       noteStatus.textContent = "Bewerken geannuleerd.";
     });
 
+    tabFiche?.addEventListener("click", () => setActiveTab("fiche"));
     tabMessages?.addEventListener("click", () => setActiveTab("messages"));
     tabNotes?.addEventListener("click", () => setActiveTab("notes"));
     refreshClientsBtn?.addEventListener("click", loadAssignedClients);
